@@ -1,0 +1,15 @@
+-r requirements.api.txt
+faiss-cpu==1.9.0
+torch>=2.6
+accelerate
+einops
+transformers>=4.45,<5.0
+sentence-transformers>=3.0
+huggingface-hub>=0.33,<1.0
+tokenizers>=0.22,<1.0
+safetensors>=0.4.3
+langchain==0.3.9
+langchain-community==0.3.9
+langchain-huggingface>=0.1.0,<0.2.0
+langchain-text-splitters==0.3.3
+langchain-core>=0.3.0,<0.4.0

@@ -1,0 +1,42 @@
+# ── Web / API ─────────────────────────────────────────────────────────────────
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+pydantic==2.10.1
+python-dotenv==1.0.1
+httpx==0.28.1
+python-multipart==0.0.19
+nest_asyncio
+
+# ── DB (Async MySQL) ───────────────────────────────────────────────────────────
+sqlalchemy[asyncio]==2.0.36
+aiomysql>=0.2.0
+greenlet
+
+# ── Data ──────────────────────────────────────────────────────────────────────
+pandas==2.2.3
+numpy==1.26.4
+
+# ── Vector DB ─────────────────────────────────────────────────────────────────
+faiss-cpu==1.9.0
+
+# ── Knowledge Graph ───────────────────────────────────────────────────────────
+networkx==3.4.2
+
+# ── PyTorch (CPU / MPS / CUDA 자동 선택) ──────────────────────────────────────
+torch>=2.6
+accelerate
+einops
+
+# ── HuggingFace Stack (Closed LLM: Qwen / Embedding: BAAI) ────────────────────
+transformers>=4.45,<5.0
+sentence-transformers>=3.0
+huggingface-hub>=0.33,<1.0
+tokenizers>=0.22,<1.0
+safetensors>=0.4.3
+
+# ── LangChain Stack ───────────────────────────────────────────────────────────
+langchain==0.3.9
+langchain-community==0.3.9
+langchain-huggingface>=0.1.0,<0.2.0
+langchain-text-splitters==0.3.3
+langchain-core>=0.3.0,<0.4.0
