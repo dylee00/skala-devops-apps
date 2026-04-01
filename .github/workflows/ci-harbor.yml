@@ -1,0 +1,81 @@
+name: Build and Push Images to Harbor
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HARBOR_REPOSITORY: ${{ secrets.HARBOR_REPOSITORY }}
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app_name: frontend
+            image_name: sk050-aiops-vue
+            dockerfile: Frontend/Dockerfile
+            context: ./Frontend
+          - app_name: api
+            image_name: sk050-backend
+            dockerfile: Backend/Dockerfile.api
+            context: ./Backend
+          - app_name: rag
+            image_name: sk050-rag
+            dockerfile: Backend/Dockerfile.rag
+            context: ./Backend
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Validate required inputs
+        run: |
+          test -n "${HARBOR_REPOSITORY}"
+          test -n "${{ secrets.HARBOR_USERNAME }}"
+          test -n "${{ secrets.HARBOR_PASSWORD }}"
+
+      - name: Set image metadata
+        run: |
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_TAG="${GITHUB_RUN_NUMBER}-${SHORT_SHA}"
+          IMAGE_REPO="${HARBOR_REPOSITORY}/${{ matrix.image_name }}"
+          FULL_IMAGE="${IMAGE_REPO}:${IMAGE_TAG}"
+
+          echo "IMAGE_TAG=${IMAGE_TAG}" >> "${GITHUB_ENV}"
+          echo "IMAGE_REPO=${IMAGE_REPO}" >> "${GITHUB_ENV}"
+          echo "FULL_IMAGE=${FULL_IMAGE}" >> "${GITHUB_ENV}"
+
+      - name: Log in to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: amdp-registry.skala-ai.com
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+
+      - name: Build image
+        run: |
+          docker build \
+            -f "${{ matrix.dockerfile }}" \
+            -t "${FULL_IMAGE}" \
+            "${{ matrix.context }}"
+
+      - name: Push image
+        run: |
+          docker push "${FULL_IMAGE}"
+
+      - name: Show published image
+        run: |
+          echo "${{ matrix.app_name }} -> ${FULL_IMAGE}"
+
+      - name: Logout Harbor
+        if: always()
+        run: |
+          docker logout "amdp-registry.skala-ai.com" || true
