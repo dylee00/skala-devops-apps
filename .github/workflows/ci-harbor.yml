@@ -11,6 +11,8 @@ permissions:
 
 env:
   HARBOR_REPOSITORY: ${{ secrets.HARBOR_REPOSITORY }}
+  MANIFEST_REPOSITORY: dylee00/skala-devops-manifest
+  MANIFEST_PATH: apps/sk050
 
 jobs:
   build-and-push:
@@ -79,3 +81,52 @@ jobs:
         if: always()
         run: |
           docker logout "amdp-registry.skala-ai.com" || true
+
+  update-manifest:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate manifest repo inputs
+        run: |
+          test -n "${MANIFEST_REPOSITORY}"
+          test -n "${MANIFEST_PATH}"
+          test -n "${{ secrets.MANIFEST_REPO_PAT }}"
+
+      - name: Checkout manifest repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.MANIFEST_REPOSITORY }}
+          token: ${{ secrets.MANIFEST_REPO_PAT }}
+          path: manifest-repo
+
+      - name: Set manifest image tag
+        run: |
+          SHORT_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          IMAGE_TAG="${GITHUB_RUN_NUMBER}-${SHORT_SHA}"
+          echo "IMAGE_TAG=${IMAGE_TAG}" >> "${GITHUB_ENV}"
+
+      - name: Update deployment images
+        working-directory: manifest-repo
+        run: |
+          sed -i -e "s|image: ${HARBOR_REPOSITORY}/sk050-backend:.*|image: ${HARBOR_REPOSITORY}/sk050-backend:${IMAGE_TAG}|" "${MANIFEST_PATH}/deployment/api-deploy.yaml"
+          sed -i -e "s|image: ${HARBOR_REPOSITORY}/sk050-aiops-vue:.*|image: ${HARBOR_REPOSITORY}/sk050-aiops-vue:${IMAGE_TAG}|" "${MANIFEST_PATH}/deployment/fe-deploy.yaml"
+          sed -i -e "s|image: ${HARBOR_REPOSITORY}/sk050-rag:.*|image: ${HARBOR_REPOSITORY}/sk050-rag:${IMAGE_TAG}|" "${MANIFEST_PATH}/deployment/rag-deploy.yaml"
+
+      - name: Commit and push manifest changes
+        working-directory: manifest-repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add "${MANIFEST_PATH}/deployment/api-deploy.yaml" \
+            "${MANIFEST_PATH}/deployment/fe-deploy.yaml" \
+            "${MANIFEST_PATH}/deployment/rag-deploy.yaml"
+
+          if git diff --cached --quiet; then
+            echo "No manifest changes to commit."
+            exit 0
+          fi
+
+          git commit -m "Deploy ${IMAGE_TAG}"
+          git push origin main
